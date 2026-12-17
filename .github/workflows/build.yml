@@ -1,0 +1,41 @@
+name: Build Winlator
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Build debug APK
+        shell: bash
+        run: |
+          set -o pipefail
+          G=$(find . -name gradlew -not -path './.git/*' | head -1)
+          echo "gradlew: $G"
+          cd "$(dirname "$G")"
+          chmod +x gradlew
+          ./gradlew assembleDebug --stacktrace 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
+
+      - name: Show errors
+        if: failure()
+        run: grep -E "What went wrong|FAILED|error:" build.log | head -40
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: winlator-apk
+          path: |
+            **/build/outputs/apk/**/*.apk
+            build.log
